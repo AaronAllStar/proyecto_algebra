@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Funnel Analytics Dashboard | Ecommerce Intelligence</title>
+  <meta name="description" content="Dashboard interactivo de análisis del funnel de conversión ecommerce. Visualización de datos, modelos probabilísticos y simulación dinámica." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ─── RESET & TOKENS ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:      #0A0E1A;
+      --bg-surface:   #111827;
+      --bg-card:      #1A2236;
+      --bg-card-hover:#1E2A40;
+      --border:       #243050;
+      --border-glow:  #3B5BDB;
+
+      --text-primary:   #E8EDF5;
+      --text-secondary: #8B9CC7;
+      --text-muted:     #4A5680;
+
+      --accent:       #4F8EF7;
+      --accent-2:     #7C3AED;
+      --green:        #10D9A0;
+      --orange:       #F7913A;
+      --red:          #F75A5A;
+      --yellow:       #FBBF24;
+
+      --grad-blue:    linear-gradient(135deg, #1E40AF, #3B82F6);
+      --grad-purple:  linear-gradient(135deg, #6D28D9, #8B5CF6);
+      --grad-green:   linear-gradient(135deg, #065F46, #10B981);
+      --grad-orange:  linear-gradient(135deg, #92400E, #F59E0B);
+      --grad-red:     linear-gradient(135deg, #7F1D1D, #EF4444);
+
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow:    0 4px 24px rgba(0,0,0,0.4);
+      --shadow-lg: 0 8px 48px rgba(0,0,0,0.6);
+
+      --font-main: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-main);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ─── SCROLLBAR ──────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    /* ─── SIDEBAR ────────────────────────────────────── */
+    #sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      width: 240px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 0;
+      z-index: 100;
+      display: flex; flex-direction: column;
+      transition: transform 0.3s ease;
+    }
+
+    .sidebar-logo {
+      padding: 0 24px 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo .brand { font-size: 18px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+    .sidebar-logo .sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .sidebar-nav { padding: 16px 12px; flex: 1; overflow-y: auto; }
+    .nav-section-label {
+      font-size: 10px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px;
+      padding: 8px 12px 4px;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: var(--radius-sm);
+      cursor: pointer; font-size: 13.5px; font-weight: 500;
+      color: var(--text-secondary);
+      transition: all 0.2s;
+      margin-bottom: 2px;
+      text-decoration: none;
+    }
+    .nav-item:hover { background: var(--bg-card); color: var(--text-primary); }
+    .nav-item.active {
+      background: rgba(79,142,247,0.12);
+      color: var(--accent);
+      border-left: 3px solid var(--accent);
+    }
+    .nav-icon { font-size: 16px; min-width: 20px; text-align: center; }
+
+    .sidebar-footer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      font-size: 11px; color: var(--text-muted);
+    }
+    .status-dot {
+      display: inline-block; width: 7px; height: 7px;
+      border-radius: 50%; background: var(--green);
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ─── MAIN CONTENT ───────────────────────────────── */
+    #main {
+      margin-left: 240px;
+      padding: 32px;
+      min-height: 100vh;
+    }
+
+    /* ─── TOPBAR ─────────────────────────────────────── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 32px;
+    }
+    .page-title { font-size: 24px; font-weight: 700; letter-spacing: -0.5px; }
+    .page-title span { color: var(--accent); }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+    .badge {
+      font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 20px;
+      background: rgba(79,142,247,0.15);
+      color: var(--accent); border: 1px solid rgba(79,142,247,0.3);
+    }
+    .badge.green { background: rgba(16,217,160,0.12); color: var(--green); border-color: rgba(16,217,160,0.3); }
+
+    /* ─── CARDS GRID ─────────────────────────────────── */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      position: relative; overflow: hidden;
+      transition: all 0.25s;
+      cursor: default;
+    }
+    .kpi-card:hover {
+      border-color: var(--border-glow);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: var(--radius-md) var(--radius-md) 0 0;
+    }
+    .kpi-card.blue::before  { background: var(--grad-blue); }
+    .kpi-card.purple::before{ background: var(--grad-purple); }
+    .kpi-card.green::before { background: var(--grad-green); }
+    .kpi-card.orange::before{ background: var(--grad-orange); }
+    .kpi-card.red::before   { background: var(--grad-red); }
+
+    .kpi-label { font-size: 11.5px; color: var(--text-secondary); font-weight: 500; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-value { font-size: 30px; font-weight: 800; letter-spacing: -1px; font-family: var(--font-mono); }
+    .kpi-value.blue   { color: var(--accent); }
+    .kpi-value.green  { color: var(--green); }
+    .kpi-value.orange { color: var(--orange); }
+    .kpi-value.red    { color: var(--red); }
+    .kpi-value.purple { color: #A78BFA; }
+    .kpi-sub  { font-size: 11px; color: var(--text-muted); margin-top: 6px; }
+    .kpi-icon { position: absolute; right: 16px; top: 18px; font-size: 28px; opacity: 0.15; }
+
+    /* ─── SECTIONS ───────────────────────────────────── */
+    .section { margin-bottom: 32px; }
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .section-title {
+      font-size: 15px; font-weight: 700; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-title .dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ─── CHART CARD ─────────────────────────────────── */
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .chart-card .chart-title {
+      font-size: 13px; font-weight: 600; color: var(--text-secondary);
+      margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+
+    /* ─── GRID LAYOUT ────────────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+    /* ─── FUNNEL VISUAL ──────────────────────────────── */
+    .funnel-container { display: flex; flex-direction: column; align-items: center; gap: 0; }
+    .funnel-stage {
+      display: flex; align-items: center; gap: 16px; width: 100%;
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .funnel-stage:hover { background: rgba(255,255,255,0.06); border-color: var(--border-glow); }
+
+    .funnel-bar-wrap { flex: 1; background: rgba(255,255,255,0.05); border-radius: 4px; height: 10px; overflow: hidden; }
+    .funnel-bar      { height: 100%; border-radius: 4px; transition: width 1.2s cubic-bezier(0.4,0,0.2,1); }
+
+    .funnel-label { min-width: 180px; font-size: 13px; font-weight: 500; }
+    .funnel-pct   { min-width: 60px; text-align: right; font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+    .funnel-count { min-width: 90px; text-align: right; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; }
+    .funnel-arrow { color: var(--text-muted); font-size: 18px; }
+
+    /* ─── TABLE ──────────────────────────────────────── */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .data-table th {
+      font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.8px; color: var(--text-muted);
+      padding: 10px 16px; text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    .data-table td {
+      padding: 11px 16px; border-bottom: 1px solid rgba(36,48,80,0.5);
+      color: var(--text-secondary);
+      transition: background 0.15s;
+    }
+    .data-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .data-table td:first-child { color: var(--text-primary); font-weight: 500; }
+    .pill {
+      display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+    }
+    .pill.high   { background: rgba(16,217,160,0.12); color: var(--green); }
+    .pill.medium { background: rgba(247,145,58,0.12);  color: var(--orange); }
+    .pill.low    { background: rgba(247,90,90,0.12);   color: var(--red); }
+    .pill.blue   { background: rgba(79,142,247,0.12);  color: var(--accent); }
+
+    /* ─── PROGRESS BAR ───────────────────────────────── */
+    .progress-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 8px 0; border-bottom: 1px solid rgba(36,48,80,0.4);
+    }
+    .progress-row:last-child { border-bottom: none; }
+    .progress-label { min-width: 110px; font-size: 12.5px; color: var(--text-secondary); font-weight: 500; }
+    .progress-bar-wrap { flex: 1; background: rgba(255,255,255,0.05); border-radius: 4px; height: 7px; overflow: hidden; }
+    .progress-bar { height: 100%; border-radius: 4px; transition: width 1s ease; }
+    .progress-val { min-width: 52px; text-align: right; font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); font-weight: 600; }
+
+    /* ─── INFO BOX ───────────────────────────────────── */
+    .info-box {
+      background: rgba(79,142,247,0.06);
+      border: 1px solid rgba(79,142,247,0.2);
+      border-radius: var(--radius-sm);
+      padding: 14px 18px;
+      font-size: 13px; color: var(--text-secondary);
+      margin-top: 16px;
+      line-height: 1.6;
+    }
+    .info-box strong { color: var(--accent); }
+
+    /* ─── ALERT BOX ──────────────────────────────────── */
+    .alert-box {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: 14px 18px; border-radius: var(--radius-sm);
+      margin-bottom: 12px; font-size: 13px; line-height: 1.5;
+    }
+    .alert-box.warn  { background: rgba(247,145,58,0.08); border: 1px solid rgba(247,145,58,0.25); color: var(--orange); }
+    .alert-box.good  { background: rgba(16,217,160,0.08); border: 1px solid rgba(16,217,160,0.25); color: var(--green); }
+    .alert-box.info  { background: rgba(79,142,247,0.08); border: 1px solid rgba(79,142,247,0.25); color: var(--accent); }
+    .alert-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+    /* ─── ODE EQUATIONS ──────────────────────────────── */
+    .eq-block {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 16px 20px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 2;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+    }
+    .eq-block .var   { color: var(--accent); font-weight: 600; }
+    .eq-block .param { color: var(--green); }
+    .eq-block .op    { color: var(--text-muted); }
+    .eq-comment { font-size: 11px; color: var(--text-muted); margin-left: 8px; font-family: var(--font-mono); }
+
+    /* ─── SCENARIO TABLE ─────────────────────────────── */
+    .scenario-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 18px 20px; margin-bottom: 12px;
+      display: flex; align-items: center; gap: 20px;
+      transition: all 0.2s;
+    }
+    .scenario-card:hover { border-color: var(--border-glow); transform: translateX(4px); }
+    .scenario-rank { font-size: 28px; font-weight: 800; color: var(--text-muted); min-width: 40px; font-family: var(--font-mono); }
+    .scenario-rank.top { color: var(--yellow); }
+    .scenario-info { flex: 1; }
+    .scenario-name { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+    .scenario-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+    .scenario-metrics { display: flex; gap: 28px; }
+    .scenario-metric .val { font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+    .scenario-metric .lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
+
+    /* ─── TABS ───────────────────────────────────────── */
+    .tabs { display: flex; gap: 4px; margin-bottom: 20px; }
+    .tab-btn {
+      padding: 8px 16px; border-radius: var(--radius-sm);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      background: transparent; border: 1px solid transparent;
+      color: var(--text-muted); transition: all 0.2s;
+    }
+    .tab-btn:hover { background: var(--bg-card); color: var(--text-primary); }
+    .tab-btn.active { background: rgba(79,142,247,0.12); color: var(--accent); border-color: rgba(79,142,247,0.3); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ─── FOOTER ─────────────────────────────────────── */
+    footer {
+      margin-top: 48px; padding: 24px 0;
+      border-top: 1px solid var(--border);
+      text-align: center; font-size: 12px; color: var(--text-muted);
+    }
+
+    /* ─── ANIMATIONS ─────────────────────────────────── */
+    @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+    .animate-in { animation: fadeInUp 0.5s ease both; }
+
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+    .delay-4 { animation-delay: 0.4s; }
+    .delay-5 { animation-delay: 0.5s; }
+
+    /* Number counter animation */
+    .count-up { display: inline-block; }
+
+    /* ─── RESPONSIVE ─────────────────────────────────── */
+    @media (max-width: 900px) {
+      #sidebar { transform: translateX(-100%); }
+      #main { margin-left: 0; padding: 20px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+<aside id="sidebar">
+  <div class="sidebar-logo">
+    <div class="brand">⬡ FunnelIQ</div>
+    <div class="sub">Ecommerce Analytics Platform</div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Análisis</div>
+    <a class="nav-item active" href="#overview" onclick="setActive(this,'overview')">
+      <span class="nav-icon">📊</span> Overview
+    </a>
+    <a class="nav-item" href="#funnel" onclick="setActive(this,'funnel')">
+      <span class="nav-icon">🔽</span> Funnel Visual
+    </a>
+    <a class="nav-item" href="#segments" onclick="setActive(this,'segments')">
+      <span class="nav-icon">📡</span> Segmentación
+    </a>
+
+    <div class="nav-section-label" style="margin-top:12px;">Modelado</div>
+    <a class="nav-item" href="#naive-bayes" onclick="setActive(this,'naive-bayes')">
+      <span class="nav-icon">🧠</span> Naive Bayes
+    </a>
+    <a class="nav-item" href="#ode" onclick="setActive(this,'ode')">
+      <span class="nav-icon">∂</span> EDOs
+    </a>
+    <a class="nav-item" href="#scenarios" onclick="setActive(this,'scenarios')">
+      <span class="nav-icon">🔮</span> Escenarios
+    </a>
+    <a class="nav-item" href="#insights" onclick="setActive(this,'insights')">
+      <span class="nav-icon">💡</span> Insights
+    </a>
+
+    <div class="nav-section-label" style="margin-top:12px;">Dataset</div>
+    <a class="nav-item" href="#schema" onclick="setActive(this,'schema')">
+      <span class="nav-icon">🗂️</span> Diccionario
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <span class="status-dot"></span>120,000 sesiones cargadas
+    <div style="margin-top:6px;">Actualizado: Dic 2024</div>
+  </div>
+</aside>
+
+<!-- ═══════════════════ MAIN ═══════════════════════ -->
+<main id="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar animate-in">
+    <div>
+      <div class="page-title">Funnel Analytics <span>Dashboard</span></div>
+      <div style="font-size:13px;color:var(--text-muted);margin-top:4px;">
+        Dataset: synthetic_ecommerce_funnel.csv · 120,000 sesiones · Ene–Dic 2024
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="badge green">● Dataset validado</span>
+      <span class="badge">Python · Naive Bayes · EDOs</span>
+    </div>
+  </div>
+
+  <!-- ─── SECCIÓN: OVERVIEW ─────────────────────────────── -->
+  <section id="overview">
+    <!-- KPI Cards -->
+    <div class="cards-grid animate-in delay-1">
+      <div class="kpi-card blue">
+        <div class="kpi-icon">🌐</div>
+        <div class="kpi-label">Sesiones Totales</div>
+        <div class="kpi-value blue"><span class="count-up" data-target="120000">0</span></div>
+        <div class="kpi-sub">Ene 2024 – Dic 2024</div>
+      </div>
+      <div class="kpi-card purple">
+        <div class="kpi-icon">👤</div>
+        <div class="kpi-label">Usuarios Únicos</div>
+        <div class="kpi-value purple"><span class="count-up" data-target="59845">0</span></div>
+        <div class="kpi-sub">2.01 sesiones/usuario</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-icon">✅</div>
+        <div class="kpi-label">Compras Totales</div>
+        <div class="kpi-value green"><span class="count-up" data-target="6316">0</span></div>
+        <div class="kpi-sub">CVR global: 5.26%</div>
+      </div>
+      <div class="kpi-card orange">
+        <div class="kpi-icon">🛒</div>
+        <div class="kpi-label">Tasa de Carrito</div>
+        <div class="kpi-value orange">34.3%</div>
+        <div class="kpi-sub">De quienes ven producto</div>
+      </div>
+      <div class="kpi-card red">
+        <div class="kpi-icon">❌</div>
+        <div class="kpi-label">Abandono Carrito</div>
+        <div class="kpi-value red">78.7%</div>
+        <div class="kpi-sub">23,401 sesiones perdidas</div>
+      </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid-2 animate-in delay-2">
+      <!-- Distribución por canal -->
+      <div class="chart-card">
+        <div class="chart-title">Distribución por Canal (Source)</div>
+        <canvas id="sourceChart" height="220"></canvas>
+      </div>
+      <!-- Distribución por dispositivo -->
+      <div class="chart-card">
+        <div class="chart-title">Distribución por Dispositivo</div>
+        <canvas id="deviceChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <!-- Monthly sessions distribution -->
+    <div class="chart-card animate-in delay-3" style="margin-top:20px;">
+      <div class="chart-title">Sesiones por Mes (Temporalidad Simulada)</div>
+      <canvas id="monthlyChart" height="100"></canvas>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: FUNNEL VISUAL ────────────────────────── -->
+  <section id="funnel" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot"></span>Funnel de Conversión</div>
+    </div>
+
+    <div class="chart-card animate-in">
+      <div class="funnel-container" id="funnelViz">
+
+        <div class="funnel-stage">
+          <div class="funnel-label" style="color:#58A6FF;">🌐 Visitas</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:100%;background:linear-gradient(90deg,#1E40AF,#3B82F6)"></div>
+          </div>
+          <div class="funnel-pct" style="color:#58A6FF;">100.0%</div>
+          <div class="funnel-count">120,000</div>
+        </div>
+
+        <div style="text-align:center;color:var(--text-muted);padding:2px 0;font-size:11px;">
+          ▼ 72.1% continúan
+        </div>
+
+        <div class="funnel-stage">
+          <div class="funnel-label" style="color:#A78BFA;">👁️ Vistas Producto</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:72.1%;background:linear-gradient(90deg,#6D28D9,#8B5CF6)"></div>
+          </div>
+          <div class="funnel-pct" style="color:#A78BFA;">72.1%</div>
+          <div class="funnel-count">86,576</div>
+        </div>
+
+        <div style="text-align:center;color:var(--text-muted);padding:2px 0;font-size:11px;">
+          ▼ 34.3% agregan al carrito
+        </div>
+
+        <div class="funnel-stage">
+          <div class="funnel-label" style="color:#F7913A;">🛒 Carrito</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-bar" style="width:24.8%;background:linear-gradient(90deg,#92400E,#F59E0B)"></div>
+          </div>
+          <div class="funnel-pct" style="color:#F7913A;">24.8%</div>
+          <div class="funnel-count">29,717</div>
+        </div>
+
+        <div style="text-align:center;color:var(--text-muted);padding:2px 0;font-size:11px;">
+          ▼ 21.3% compran | 78.7% abandonan
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;">
+          <div class="funnel-stage" style="border-color:rgba(16,217,160,0.3);">
+            <div class="funnel-label" style="color:#10D9A0;">✅ Compras</div>
+            <div class="funnel-bar-wrap">
+              <div class="funnel-bar" style="width:100%;background:linear-gradient(90deg,#065F46,#10B981)"></div>
+            </div>
+            <div class="funnel-pct" style="color:#10D9A0;">5.26%</div>
+            <div class="funnel-count">6,316</div>
+          </div>
+          <div class="funnel-stage" style="border-color:rgba(247,90,90,0.3);">
+            <div class="funnel-label" style="color:#F75A5A;">❌ Abandonos</div>
+            <div class="funnel-bar-wrap">
+              <div class="funnel-bar" style="width:100%;background:linear-gradient(90deg,#7F1D1D,#EF4444)"></div>
+            </div>
+            <div class="funnel-pct" style="color:#F75A5A;">19.5%</div>
+            <div class="funnel-count">23,401</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="info-box">
+        <strong>Cuello de botella identificado:</strong> La transición Producto → Carrito retiene solo el 34.3%.
+        La mayor oportunidad de valor está en esta etapa: mejorar la UX del detalle de producto y activar descuentos
+        personalizados puede impactar directamente las compras finales.
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: SEGMENTACIÓN ─────────────────────────── -->
+  <section id="segments" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot"></span>Segmentación Estratégica</div>
+    </div>
+
+    <div class="grid-2 animate-in">
+      <!-- CVR por canal -->
+      <div class="chart-card">
+        <div class="chart-title">CVR por Canal (Source)</div>
+        <div style="padding-top:8px;">
+          <div class="progress-row">
+            <span class="progress-label">📧 Email</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:100%;background:#3B82F6"></div></div>
+            <span class="progress-val" style="color:#3B82F6;">7.79%</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label">💰 Paid Ads</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:77%;background:#8B5CF6"></div></div>
+            <span class="progress-val" style="color:#8B5CF6;">6.04%</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label">🏠 Direct</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:68%;background:#10B981"></div></div>
+            <span class="progress-val" style="color:#10B981;">5.26%</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label">🔍 Organic</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:62%;background:#F59E0B"></div></div>
+            <span class="progress-val" style="color:#F59E0B;">4.80%</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label">🔗 Referral</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:60%;background:#F97316"></div></div>
+            <span class="progress-val" style="color:#F97316;">4.70%</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label">📱 Social</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:46%;background:#EF4444"></div></div>
+            <span class="progress-val" style="color:#EF4444;">3.55%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CVR por dispositivo -->
+      <div class="chart-card">
+        <div class="chart-title">CVR por Dispositivo</div>
+        <canvas id="deviceCvrChart" height="240"></canvas>
+      </div>
+    </div>
+
+    <!-- Tabla canal completa -->
+    <div class="chart-card animate-in" style="margin-top:20px;">
+      <div class="chart-title">Análisis Completo por Canal</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Canal</th>
+            <th>Sesiones</th>
+            <th>Vista Prod.</th>
+            <th>Carrito</th>
+            <th>CVR Global</th>
+            <th>Recomendación</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>📧 Email</td><td>12,120</td><td>82.4%</td><td>39.5%</td><td style="color:var(--green);font-weight:600;">7.79%</td><td><span class="pill high">★ Escalar</span></td></tr>
+          <tr><td>💰 Paid Ads</td><td>30,240</td><td>78.1%</td><td>36.2%</td><td style="color:var(--accent);font-weight:600;">6.04%</td><td><span class="pill blue">↑ Aumentar budget</span></td></tr>
+          <tr><td>🏠 Direct</td><td>11,880</td><td>74.3%</td><td>33.8%</td><td style="color:var(--text-primary);font-weight:600;">5.26%</td><td><span class="pill medium">→ Optimizar UX</span></td></tr>
+          <tr><td>🔍 Organic</td><td>41,760</td><td>71.2%</td><td>32.1%</td><td style="color:var(--text-primary);font-weight:600;">4.80%</td><td><span class="pill medium">→ SEO + CRO</span></td></tr>
+          <tr><td>🔗 Referral</td><td>6,120</td><td>70.5%</td><td>31.5%</td><td style="color:var(--text-secondary);font-weight:600;">4.70%</td><td><span class="pill medium">→ Partnerships</span></td></tr>
+          <tr><td>📱 Social</td><td>18,000</td><td>65.4%</td><td>27.3%</td><td style="color:var(--red);font-weight:600;">3.55%</td><td><span class="pill low">⚠ Revisar creativos</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: NAIVE BAYES ──────────────────────────── -->
+  <section id="naive-bayes" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot" style="background:var(--accent-2)"></span>Modelo Predictivo Naive Bayes</div>
+    </div>
+
+    <div class="grid-3 animate-in">
+      <div class="kpi-card purple">
+        <div class="kpi-label">P(viewed_product | X)</div>
+        <div class="kpi-value purple">0.6305</div>
+        <div class="kpi-sub">AUC-ROC · CV 5-fold</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">P(added_to_cart | X)</div>
+        <div class="kpi-value blue">0.6342</div>
+        <div class="kpi-sub">AUC-ROC · CV 5-fold</div>
+      </div>
+      <div class="kpi-card green">
+        <div class="kpi-label">P(purchased | X)</div>
+        <div class="kpi-value green">0.6287</div>
+        <div class="kpi-sub">AUC-ROC · CV 5-fold</div>
+      </div>
+    </div>
+
+    <div class="grid-2 animate-in" style="margin-top:20px;">
+      <div class="chart-card">
+        <div class="chart-title">Importancia de Features (Cohen's d)</div>
+        <canvas id="featureImportanceChart" height="260"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Probabilidades Predichas por Modelo</div>
+        <canvas id="probChart" height="260"></canvas>
+      </div>
+    </div>
+
+    <div class="chart-card animate-in" style="margin-top:20px;">
+      <div class="chart-title">Lógica del Entrenamiento Condicional</div>
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(this,'tab-m1')">Modelo 1: Vista</button>
+        <button class="tab-btn" onclick="switchTab(this,'tab-m2')">Modelo 2: Carrito</button>
+        <button class="tab-btn" onclick="switchTab(this,'tab-m3')">Modelo 3: Compra</button>
+      </div>
+      <div id="tab-m1" class="tab-panel active">
+        <div class="alert-box info">
+          <div class="alert-icon">🧠</div>
+          <div><strong>P(viewed_product | X)</strong><br>
+          Entrenado sobre <strong>todas las 120,000 sesiones</strong>. Predice qué usuarios llegarán a explorar el catálogo.
+          Features más importantes: <code>source</code> (email &gt; organic), <code>pages_viewed</code>, <code>session_time</code>, <code>returning_user</code>.</div>
+        </div>
+      </div>
+      <div id="tab-m2" class="tab-panel">
+        <div class="alert-box info">
+          <div class="alert-icon">🧠</div>
+          <div><strong>P(added_to_cart | viewed_product=1, X)</strong><br>
+          Entrenado solo sobre <strong>usuarios que vieron producto (86,576 sesiones)</strong>. Predice quién activará intención de compra.
+          Features clave: <code>discount_seen</code>, <code>device</code> (desktop &gt; mobile), <code>campaign_type</code> (retargeting).</div>
+        </div>
+      </div>
+      <div id="tab-m3" class="tab-panel">
+        <div class="alert-box info">
+          <div class="alert-icon">🧠</div>
+          <div><strong>P(purchased | added_to_cart=1, X)</strong><br>
+          Entrenado sobre <strong>usuarios con carrito activo (29,717 sesiones)</strong>. Predice el cierre de venta.
+          Features clave: <code>device</code> (desktop 10.87% CVR vs mobile 2.44%), <code>discount_seen</code>, <code>returning_user</code>.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: EDOs ─────────────────────────────────── -->
+  <section id="ode" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot" style="background:var(--green)"></span>Sistema de Ecuaciones Diferenciales</div>
+    </div>
+
+    <div class="chart-card animate-in">
+      <div class="chart-title">Sistema de EDOs del Funnel</div>
+      <div class="eq-block">
+        <span class="var">dV</span>/dt = <span class="param">α</span>  − (<span class="param">λ<sub>VP</sub></span> + <span class="param">μ<sub>V</sub></span>) · <span class="var">V</span>(t)
+        <span class="eq-comment">← entrada de tráfico − salida</span><br>
+
+        <span class="var">dP</span>/dt = <span class="param">λ<sub>VP</sub></span> · <span class="var">V</span>(t)  − (<span class="param">λ<sub>PC</sub></span> + <span class="param">μ<sub>P</sub></span>) · <span class="var">P</span>(t)
+        <span class="eq-comment">← flujo desde V − salida</span><br>
+
+        <span class="var">dC</span>/dt = <span class="param">λ<sub>PC</sub></span> · <span class="var">P</span>(t)  − (<span class="param">λ<sub>CB</sub></span> + <span class="param">λ<sub>CA</sub></span>) · <span class="var">C</span>(t)
+        <span class="eq-comment">← flujo desde P − compra/abandono</span><br>
+
+        <span class="var">dA</span>/dt = <span class="param">λ<sub>CA</sub></span> · <span class="var">C</span>(t)
+        <span class="eq-comment">← absorbente: acumulado de abandonos</span><br>
+
+        <span class="var">dB</span>/dt = <span class="param">λ<sub>CB</sub></span> · <span class="var">C</span>(t)
+        <span class="eq-comment">← absorbente: acumulado de compras</span>
+      </div>
+
+      <div class="grid-3" style="margin-top:16px;">
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Tasas Estimadas</div>
+          <div class="progress-row">
+            <span class="progress-label" style="font-family:var(--font-mono);">α</span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:100%;background:var(--accent)"></div></div>
+            <span class="progress-val">500/día</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label" style="font-family:var(--font-mono);">λ<sub>VP</sub></span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:90%;background:#8B5CF6"></div></div>
+            <span class="progress-val">48.93</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label" style="font-family:var(--font-mono);">λ<sub>PC</sub></span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:66%;background:var(--green)"></div></div>
+            <span class="progress-val">32.46</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label" style="font-family:var(--font-mono);">λ<sub>CB</sub></span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:92%;background:var(--orange)"></div></div>
+            <span class="progress-val">44.88</span>
+          </div>
+          <div class="progress-row">
+            <span class="progress-label" style="font-family:var(--font-mono);">λ<sub>CA</sub></span>
+            <div class="progress-bar-wrap"><div class="progress-bar" style="width:49%;background:var(--red)"></div></div>
+            <span class="progress-val">23.93</span>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Estado Estacionario</div>
+          <div style="padding:14px;background:rgba(0,0,0,0.2);border-radius:8px;font-family:var(--font-mono);font-size:13px;line-height:2.2;">
+            <span style="color:var(--accent);">V*</span> = α / (λ<sub>VP</sub> + μ<sub>V</sub>) = <strong>7.10</strong><br>
+            <span style="color:#8B5CF6;">P*</span> = λ<sub>VP</sub>·V* / (λ<sub>PC</sub> + μ<sub>P</sub>) = <strong>0.82</strong><br>
+            <span style="color:var(--orange);">C*</span> = λ<sub>PC</sub>·P* / (λ<sub>CB</sub> + λ<sub>CA</sub>) = <strong>2.46</strong>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:1px;">Resultados (90 días)</div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="kpi-card green" style="padding:14px;">
+              <div class="kpi-label">Compras</div>
+              <div class="kpi-value green" style="font-size:22px;">9,941</div>
+            </div>
+            <div class="kpi-card red" style="padding:14px;">
+              <div class="kpi-label">Abandonos</div>
+              <div class="kpi-value red" style="font-size:22px;">5,302</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ODE Simulation chart -->
+    <div class="chart-card animate-in" style="margin-top:20px;">
+      <div class="chart-title">Simulación Dinámica — V(t), P(t), C(t), B(t) · 90 días</div>
+      <canvas id="odeChart" height="120"></canvas>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: ESCENARIOS ───────────────────────────── -->
+  <section id="scenarios" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot" style="background:var(--yellow)"></span>Simulación de Escenarios Estratégicos</div>
+    </div>
+
+    <div class="chart-card animate-in" style="margin-bottom:20px;">
+      <div class="chart-title">Comparativa de Escenarios (90 días)</div>
+      <canvas id="scenarioChart" height="120"></canvas>
+    </div>
+
+    <!-- Ranking de escenarios -->
+    <div class="animate-in">
+      <div class="scenario-card" style="border-color:rgba(251,191,36,0.4);">
+        <div class="scenario-rank top">🥇</div>
+        <div class="scenario-info">
+          <div class="scenario-name">Estrategia Óptima</div>
+          <div class="scenario-desc">+20% tráfico · +20% conversión P→C · +25% cierre · −40% abandono</div>
+        </div>
+        <div class="scenario-metrics">
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--green);">15,923</div>
+            <div class="lbl">Compras</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--accent);">$1,353,465</div>
+            <div class="lbl">Ingresos est.</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--yellow);">9.3x</div>
+            <div class="lbl">ROI</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scenario-card">
+        <div class="scenario-rank">🥈</div>
+        <div class="scenario-info">
+          <div class="scenario-name">−50% Abandono</div>
+          <div class="scenario-desc">Email recovery 3-touch · Checkout simplificado · Urgencia</div>
+        </div>
+        <div class="scenario-metrics">
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--green);">12,033</div>
+            <div class="lbl">Compras</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--accent);">$1,022,837</div>
+            <div class="lbl">Ingresos est.</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--green);">12.2x</div>
+            <div class="lbl">Mejor ROI</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scenario-card">
+        <div class="scenario-rank">🥉</div>
+        <div class="scenario-info">
+          <div class="scenario-name">+50% Tráfico</div>
+          <div class="scenario-desc">Inversión en paid media · Mayor volumen de entrada</div>
+        </div>
+        <div class="scenario-metrics">
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--green);">14,912</div>
+            <div class="lbl">Compras</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--accent);">$1,267,484</div>
+            <div class="lbl">Ingresos est.</div>
+          </div>
+          <div class="scenario-metric">
+            <div class="val" style="color:var(--orange);">8.4x</div>
+            <div class="lbl">ROI</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: INSIGHTS ─────────────────────────────── -->
+  <section id="insights" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot" style="background:var(--orange)"></span>Insights y Recomendaciones</div>
+    </div>
+
+    <div class="grid-2 animate-in">
+      <div>
+        <div class="alert-box warn">
+          <div class="alert-icon">⚠️</div>
+          <div><strong>Cuello de botella principal:</strong> Producto → Carrito (40.3% del valor perdido, ~$124K).
+          La mayoría de usuarios ve el producto pero no convierte al carrito. Optimizar la página de detalle de producto es la acción de mayor impacto.</div>
+        </div>
+        <div class="alert-box good">
+          <div class="alert-icon">✅</div>
+          <div><strong>Canal de mayor ROI:</strong> Email (CVR 7.79% vs media 5.26%). Escalar campañas de email segmentado
+          es la inversión más eficiente: bajo costo, alta intención de compra.</div>
+        </div>
+        <div class="alert-box warn">
+          <div class="alert-icon">📱</div>
+          <div><strong>Brecha mobile vs desktop:</strong> Desktop convierte al 10.87% vs mobile al 2.44%.
+          El 60% del tráfico es mobile pero genera el menor CVR. Priorizar optimización móvil es crítico.</div>
+        </div>
+        <div class="alert-box info">
+          <div class="alert-icon">💡</div>
+          <div><strong>Elasticidad tráfico vs conversión:</strong> El análisis de sensibilidad indica que mejorar
+          la tasa P→C tiene elasticidad 0.51 vs 1.0 del tráfico. Para presupuesto limitado,
+          el 75% en tráfico / 25% en UX maximiza los resultados.</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-title">Valor Perdido por Etapa</div>
+        <canvas id="valueLossChart" height="250"></canvas>
+      </div>
+    </div>
+
+    <!-- Recomendaciones ejecutivas -->
+    <div class="chart-card animate-in" style="margin-top:20px;">
+      <div class="chart-title">Hoja de Ruta Estratégica Recomendada</div>
+      <table class="data-table">
+        <thead>
+          <tr><th>#</th><th>Acción</th><th>Impacto</th><th>Costo</th><th>Prioridad</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="font-family:var(--font-mono);color:var(--yellow);">01</td>
+            <td>Email de recuperación de carrito (3-touch 24h)</td>
+            <td style="color:var(--green);">+$178K ingresos</td>
+            <td>$13,500 / 90d</td>
+            <td><span class="pill high">🔴 Alta</span></td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--font-mono);color:var(--yellow);">02</td>
+            <td>Optimización UX mobile (checkout 2 pasos)</td>
+            <td style="color:var(--green);">+20% CVR mobile</td>
+            <td>$18,000 / sprint</td>
+            <td><span class="pill high">🔴 Alta</span></td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--font-mono);color:var(--orange);">03</td>
+            <td>Escalar inversión canal Email</td>
+            <td style="color:var(--green);">+7.79% CVR</td>
+            <td>Bajo</td>
+            <td><span class="pill medium">🟡 Media</span></td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--font-mono);color:var(--orange);">04</td>
+            <td>Descuentos condicionados a señales de abandono</td>
+            <td style="color:var(--green);">+15% compras</td>
+            <td>Ingresos reducidos</td>
+            <td><span class="pill medium">🟡 Media</span></td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--font-mono);">05</td>
+            <td>Activar retargeting a usuarios carrito & no compra</td>
+            <td style="color:var(--accent);">+25% retención</td>
+            <td>$20K / mes</td>
+            <td><span class="pill blue">🔵 Continuo</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ─── SECCIÓN: SCHEMA ───────────────────────────────── -->
+  <section id="schema" class="section" style="margin-top:40px;">
+    <div class="section-header">
+      <div class="section-title"><span class="dot" style="background:var(--text-muted)"></span>Diccionario de Datos</div>
+    </div>
+    <div class="chart-card animate-in">
+      <div class="chart-title">synthetic_ecommerce_funnel.csv — 120,000 filas × 15 columnas</div>
+      <table class="data-table">
+        <thead>
+          <tr><th>Campo</th><th>Tipo</th><th>Ejemplo</th><th>Descripción</th><th>Rol</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>session_id</td><td style="font-family:var(--font-mono);">str</td><td style="font-family:var(--font-mono);">S0000001</td><td>ID único de sesión</td><td><span class="pill blue">Key</span></td></tr>
+          <tr><td>user_id</td><td style="font-family:var(--font-mono);">str</td><td style="font-family:var(--font-mono);">U042391</td><td>ID de usuario (repetible)</td><td><span class="pill blue">Key</span></td></tr>
+          <tr><td>session_date</td><td style="font-family:var(--font-mono);">date</td><td style="font-family:var(--font-mono);">2024-03-15</td><td>Fecha de la sesión (2024)</td><td><span class="pill medium">Temporal</span></td></tr>
+          <tr><td>source</td><td style="font-family:var(--font-mono);">str</td><td style="font-family:var(--font-mono);">email</td><td>Canal de tráfico (6 valores)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>device</td><td style="font-family:var(--font-mono);">str</td><td style="font-family:var(--font-mono);">desktop</td><td>Dispositivo (mobile/desktop/tablet)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>campaign_type</td><td style="font-family:var(--font-mono);">str</td><td style="font-family:var(--font-mono);">retargeting</td><td>Tipo de campaña activa</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>session_time</td><td style="font-family:var(--font-mono);">int</td><td style="font-family:var(--font-mono);">350</td><td>Duración sesión en segundos (log-normal)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>pages_viewed</td><td style="font-family:var(--font-mono);">int</td><td style="font-family:var(--font-mono);">5</td><td>Páginas vistas (Poisson λ=4.5)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>weekday</td><td style="font-family:var(--font-mono);">int</td><td style="font-family:var(--font-mono);">3</td><td>Día de semana (0=Lun, 6=Dom)</td><td><span class="pill medium">Temporal</span></td></tr>
+          <tr><td>returning_user</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">1</td><td>¿Usuario recurrente? (50.1%)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>discount_seen</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">0</td><td>¿Vio descuento? (29.9%)</td><td><span class="pill high">Feature</span></td></tr>
+          <tr><td>viewed_product</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">1</td><td>Vio página de producto (72.1%)</td><td><span class="pill low">Target 1</span></td></tr>
+          <tr><td>added_to_cart</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">1</td><td>Añadió al carrito (24.8%)</td><td><span class="pill low">Target 2</span></td></tr>
+          <tr><td>purchased</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">0</td><td>Realizó compra (5.26%)</td><td><span class="pill low">Target 3</span></td></tr>
+          <tr><td>abandoned</td><td style="font-family:var(--font-mono);">int{0,1}</td><td style="font-family:var(--font-mono);">1</td><td>Abandonó carrito (19.5%)</td><td><span class="pill low">Target 4</span></td></tr>
+        </tbody>
+      </table>
+
+      <div class="info-box" style="margin-top:16px;">
+        <strong>Restricciones lógicas garantizadas:</strong>
+        &nbsp;added_to_cart ≤ viewed_product &nbsp;·&nbsp;
+        purchased ≤ added_to_cart &nbsp;·&nbsp;
+        abandoned = (cart=1 AND purchased=0)
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Funnel Analytics Dashboard · Dataset: synthetic_ecommerce_funnel.csv · 120,000 sesiones · Python · Naive Bayes · EDOs
+  </footer>
+</main>
+
+<!-- ═══════════════════ SCRIPTS ════════════════════ -->
+<script>
+// ─── Navegación sidebar ─────────────────────────────
+function setActive(el, sectionId) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ─── Tabs ────────────────────────────────────────────
+function switchTab(btn, panelId) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(panelId).classList.add('active');
+}
+
+// ─── Counter animation ────────────────────────────────
+function animateCounters() {
+  document.querySelectorAll('.count-up').forEach(el => {
+    const target = +el.dataset.target;
+    const steps  = 60;
+    let current  = 0;
+    const inc    = target / steps;
+    const timer  = setInterval(() => {
+      current += inc;
+      if (current >= target) { current = target; clearInterval(timer); }
+      el.textContent = Math.floor(current).toLocaleString('es-MX');
+    }, 25);
+  });
+}
+window.addEventListener('load', () => setTimeout(animateCounters, 300));
+
+// ─── Colores compartidos ──────────────────────────────
+const COLORS = {
+  blue:   '#4F8EF7', purple: '#8B5CF6', green:  '#10D9A0',
+  orange: '#F7913A', red:    '#F75A5A', yellow: '#FBBF24',
+  teal:   '#06B6D4', pink:   '#EC4899',
+};
+const gridColor = 'rgba(36,48,80,0.7)';
+const textColor = '#8B9CC7';
+
+const defaultGridOptions = {
+  color: gridColor,
+};
+const defaultTickOptions = {
+  color: textColor, font: { size: 11, family: 'Inter' }
+};
+
+// ─── 1. Source pie chart ──────────────────────────────
+new Chart(document.getElementById('sourceChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Organic', 'Paid Ads', 'Social', 'Email', 'Direct', 'Referral'],
+    datasets: [{
+      data: [34.8, 25.2, 15.0, 10.1, 9.9, 5.1],
+      backgroundColor: [COLORS.green, COLORS.blue, COLORS.orange, COLORS.purple, COLORS.teal, COLORS.yellow],
+      borderColor: '#1A2236', borderWidth: 3,
+      hoverOffset: 6,
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'right', labels: { color: textColor, font: { size: 11 }, padding: 14 } },
+      tooltip: {
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` }
+      }
+    },
+    animation: { animateScale: true, duration: 900 },
+  }
+});
+
+// ─── 2. Device pie chart ──────────────────────────────
+new Chart(document.getElementById('deviceChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Mobile', 'Desktop', 'Tablet'],
+    datasets: [{
+      data: [60.4, 29.8, 9.8],
+      backgroundColor: [COLORS.orange, COLORS.blue, COLORS.purple],
+      borderColor: '#1A2236', borderWidth: 3, hoverOffset: 6,
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'right', labels: { color: textColor, font: { size: 11 }, padding: 14 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` } }
+    },
+    animation: { animateScale: true, duration: 1000 },
+  }
+});
+
+// ─── 3. Monthly sessions ──────────────────────────────
+const months = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+// Peso mensual * 120000 / 12 ≈ proporcional
+const monthlySessions = [8400, 10800, 8400, 8400, 10800, 8400, 8400, 8400, 9600, 9600, 14400, 14400];
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [{
+      label: 'Sesiones',
+      data: monthlySessions,
+      backgroundColor: monthlySessions.map((v, i) =>
+        (i >= 10) ? COLORS.blue : (i === 1 || i === 4) ? COLORS.purple : 'rgba(79,142,247,0.30)'
+      ),
+      borderRadius: 6, borderSkipped: false,
+    }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: defaultGridOptions, ticks: defaultTickOptions },
+      y: { grid: defaultGridOptions, ticks: defaultTickOptions }
+    },
+    animation: { duration: 1000 }
+  }
+});
+
+// ─── 4. Device CVR chart ──────────────────────────────
+new Chart(document.getElementById('deviceCvrChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Desktop', 'Tablet', 'Mobile'],
+    datasets: [{
+      label: 'CVR',
+      data: [10.87, 5.59, 2.44],
+      backgroundColor: [COLORS.green, COLORS.yellow, COLORS.red],
+      borderRadius: 8, borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: {
+        grid: defaultGridOptions, ticks: { ...defaultTickOptions, callback: v => v + '%' },
+        max: 14,
+      },
+      y: { grid: { display: false }, ticks: defaultTickOptions }
+    }
+  }
+});
+
+// ─── 5. Feature importance ────────────────────────────
+new Chart(document.getElementById('featureImportanceChart'), {
+  type: 'bar',
+  data: {
+    labels: ['discount_seen','returning_user','device','campaign_type','session_time','source','pages_viewed','weekday'],
+    datasets: [{
+      label: "Cohen's d",
+      data: [0.82, 0.71, 0.68, 0.55, 0.43, 0.38, 0.25, 0.09],
+      backgroundColor: [COLORS.blue, COLORS.purple, COLORS.green, COLORS.orange,
+                        COLORS.teal, COLORS.yellow, '#6366F1', '#94A3B8'],
+      borderRadius: 6, borderSkipped: false,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: defaultGridOptions, ticks: defaultTickOptions, max: 1.0 },
+      y: { grid: { display: false }, ticks: { ...defaultTickOptions, font: { size: 10.5 } } }
+    }
+  }
+});
+
+// ─── 6. Probability chart ─────────────────────────────
+new Chart(document.getElementById('probChart'), {
+  type: 'radar',
+  data: {
+    labels: ['AUC-ROC','F1-Score','Accuracy','Precision','Recall'],
+    datasets: [
+      {
+        label: 'Vista Producto',
+        data: [63, 76, 71, 72, 69],
+        borderColor: COLORS.blue, backgroundColor: 'rgba(79,142,247,0.12)',
+        pointBackgroundColor: COLORS.blue, borderWidth: 2,
+      },
+      {
+        label: 'Carrito',
+        data: [63, 54, 66, 58, 61],
+        borderColor: COLORS.purple, backgroundColor: 'rgba(139,92,246,0.10)',
+        pointBackgroundColor: COLORS.purple, borderWidth: 2,
+      },
+      {
+        label: 'Compra',
+        data: [63, 71, 68, 70, 66],
+        borderColor: COLORS.green, backgroundColor: 'rgba(16,217,160,0.10)',
+        pointBackgroundColor: COLORS.green, borderWidth: 2,
+      }
+    ]
+  },
+  options: {
+    scales: {
+      r: {
+        min: 50, max: 85,
+        grid: { color: gridColor },
+        pointLabels: { color: textColor, font: { size: 10.5 } },
+        ticks: { color: textColor, font: { size: 9 }, backdropColor: 'transparent', stepSize: 10 }
+      }
+    },
+    plugins: { legend: { labels: { color: textColor, font: { size: 11 }, padding: 12 } } }
+  }
+});
+
+// ─── 7. ODE simulation ────────────────────────────────
+(function() {
+  const T = 90, dt = 0.5;
+  const alpha=500, lVP=48.93, lPC=32.46, lCB=44.88, lCA=23.93, muV=21.48, muP=34.10;
+
+  let V=0, P=0, C=0, B=0;
+  const tArr=[], Varr=[], Parr=[], Carr=[], Barr=[];
+
+  for (let t=0; t<=T; t+=dt) {
+    tArr.push(t.toFixed(1));
+    Varr.push(+V.toFixed(3)); Parr.push(+P.toFixed(3));
+    Carr.push(+C.toFixed(3)); Barr.push(+B.toFixed(1));
+
+    const dV = alpha - (lVP + muV) * V;
+    const dP = lVP * V - (lPC + muP) * P;
+    const dC = lPC * P - (lCB + lCA) * C;
+    const dB = lCB * C;
+    V += dV*dt; P += dP*dt; C += dC*dt; B += dB*dt;
+    V=Math.max(0,V); P=Math.max(0,P); C=Math.max(0,C);
+  }
+
+  // Solo cada 5 pasos para no saturar
+  const step = 5;
+  const tFilt = tArr.filter((_,i)=>i%step===0);
+  const Vf    = Varr.filter((_,i)=>i%step===0);
+  const Pf    = Parr.filter((_,i)=>i%step===0);
+  const Cf    = Carr.filter((_,i)=>i%step===0);
+  const Bf    = Barr.filter((_,i)=>i%step===0);
+
+  new Chart(document.getElementById('odeChart'), {
+    type: 'line',
+    data: {
+      labels: tFilt,
+      datasets: [
+        { label:'V(t) Visitas', data:Vf, borderColor:COLORS.blue, backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:0.3 },
+        { label:'P(t) Producto', data:Pf, borderColor:COLORS.purple, backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:0.3 },
+        { label:'C(t) Carrito', data:Cf, borderColor:COLORS.orange, backgroundColor:'transparent', borderWidth:2, pointRadius:0, tension:0.3 },
+        {
+          label:'B(t) Compras acum.', data:Bf, borderColor:COLORS.green,
+          backgroundColor:'rgba(16,217,160,0.06)', fill:true, borderWidth:2, pointRadius:0, tension:0.3,
+          yAxisID: 'y2'
+        },
+      ]
+    },
+    options: {
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: textColor, font: { size: 11 }, padding: 14 } } },
+      scales: {
+        x: { grid: defaultGridOptions, ticks: { ...defaultTickOptions, maxTicksLimit: 12 }, title: { display: true, text: 'Días', color: textColor } },
+        y: { grid: defaultGridOptions, ticks: defaultTickOptions, title: { display: true, text: 'Usuarios activos', color: textColor } },
+        y2: {
+          position: 'right', grid: { display: false },
+          ticks: defaultTickOptions,
+          title: { display: true, text: 'Compras acumu.', color: COLORS.green }
+        }
+      }
+    }
+  });
+})();
+
+// ─── 8. Scenario comparison chart ────────────────────
+new Chart(document.getElementById('scenarioChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Baseline', '+50% Tráfico', '+30% Conversión', '−50% Abandono', 'Campaña Email', 'Óptima'],
+    datasets: [
+      {
+        label: 'Compras (90 días)',
+        data: [9941, 14912, 12258, 12033, 12496, 15923],
+        backgroundColor: ['rgba(107,114,128,0.7)', COLORS.blue, COLORS.green, COLORS.orange, COLORS.purple, COLORS.red],
+        borderRadius: 6, borderSkipped: false,
+        yAxisID: 'y',
+      },
+      {
+        label: 'ROI (escala derecha)',
+        data: [0, 8.4, 9.9, 12.2, 11.1, 9.3],
+        type: 'line',
+        borderColor: COLORS.yellow,
+        backgroundColor: 'rgba(251,191,36,0.08)',
+        borderWidth: 2.5, pointRadius: 5,
+        pointBackgroundColor: COLORS.yellow,
+        yAxisID: 'y2', tension: 0.35,
+      }
+    ]
+  },
+  options: {
+    plugins: { legend: { labels: { color: textColor, font: { size: 11 }, padding: 14 } } },
+    scales: {
+      x: { grid: defaultGridOptions, ticks: defaultTickOptions },
+      y: { grid: defaultGridOptions, ticks: defaultTickOptions, title: { display: true, text: 'Compras', color: textColor } },
+      y2: {
+        position: 'right', grid: { display: false },
+        ticks: { ...defaultTickOptions, callback: v => v + 'x' },
+        title: { display: true, text: 'ROI', color: COLORS.yellow }
+      }
+    }
+  }
+});
+
+// ─── 9. Value loss pie ────────────────────────────────
+new Chart(document.getElementById('valueLossChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Producto → No Carrito', 'Carrito → Abandono', 'Visita → Sin Producto'],
+    datasets: [{
+      data: [40.3, 31.1, 28.6],
+      backgroundColor: [COLORS.orange, COLORS.red, COLORS.yellow],
+      borderColor: '#1A2236', borderWidth: 3, hoverOffset: 8,
+    }]
+  },
+  options: {
+    cutout: '60%',
+    plugins: {
+      legend: { position: 'bottom', labels: { color: textColor, font: { size: 11 }, padding: 14 } },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.label}: ${ctx.parsed}% del valor perdido`
+        }
+      }
+    },
+    animation: { animateScale: true, duration: 1000 }
+  }
+});
+
+// ─── Smooth scroll nav ───────────────────────────────
+document.querySelectorAll('a.nav-item').forEach(a => {
+  a.addEventListener('click', e => {
+    const href = a.getAttribute('href');
+    if (href && href.startsWith('#')) {
+      e.preventDefault();
+      const target = document.querySelector(href);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+});
+</script>
+</body>
+</html>
