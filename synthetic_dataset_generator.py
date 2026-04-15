@@ -31,8 +31,8 @@ from datetime import date, timedelta
 SEED             = 2024
 N_SESSIONS       = 120_000          # Total de filas del dataset
 N_UNIQUE_USERS   = 75_000           # Usuarios únicos (hay recurrentes)
-DATE_START       = date(2024, 1, 1)
-DATE_END         = date(2024, 12, 31)
+DATE_START       = date(2025, 1, 1)
+DATE_END         = date(2026, 4, 30)
 OUTPUT_PATH      = Path("data/synthetic_ecommerce_funnel.csv")
 
 
